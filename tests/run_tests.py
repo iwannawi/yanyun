@@ -1029,7 +1029,28 @@ def c11(b):
     empty = [i for i, r in enumerate(rings) if not any(pip(x, y, r)
              for x in range(int(boxes[i][0]), int(boxes[i][2]), 12)
              for y in range(int(boxes[i][1]), int(boxes[i][3]), 12))]
-    return ratio < 0.01 and not empty, f"重叠采样 {ratio*100:.2f}%（阈值 1%），空州界 {empty}"
+    # 内部空洞：被十六州完全包住却不属于任何州的区域
+    hole = "跳过"
+    hole_ok = True
+    try:
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        ps = []
+        for poly in d["bpoly"]:
+            rs = [Polygon([[x, y] for x, y in r]).buffer(0) for r in poly]
+            g = rs[0]
+            for h in rs[1:]:
+                g = g.difference(h)
+            ps.append(g.buffer(0))
+        u = unary_union(ps).buffer(0)
+        hs = sorted([Polygon(h).area for g in getattr(u, "geoms", [u]) for h in g.interiors], reverse=True)
+        biggest = hs[0] if hs else 0
+        hole = f"{biggest/max(u.area,1)*100:.2f}%"
+        hole_ok = biggest / max(u.area, 1) < 0.005
+    except ImportError:
+        pass
+    return ratio < 0.01 and not empty and hole_ok, \
+        f"重叠采样 {ratio*100:.2f}%（阈值 1%），空州界 {empty}，最大内部空洞占比 {hole}（阈值 0.5%）"
 
 
 @case("C-12", "州界多边形闭合且顶点数健康", "P2")
