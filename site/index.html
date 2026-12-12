@@ -29,7 +29,7 @@
 <link rel="preload" as="image" href="assets/map/hero-sat.webp" media="(min-width:761px)" fetchpriority="high">
 <link rel="preload" as="image" href="assets/map/hero-sat-m.webp" media="(max-width:760px)" fetchpriority="high">
 <!-- 打包提示：media=print 不参与屏幕加载，仅让构建把按需取用的图一起打进包里 -->
-<link rel="preload" as="image" href="assets/map/base-5200.webp" media="print">
+<link rel="preload" as="image" href="assets/map/base-5200.webp?v=2" media="print">
 <link rel="preload" as="image" href="assets/img/gl-chai.jpg" media="print">
 <link rel="preload" as="image" href="assets/img/gl-zhu.jpg" media="print">
 <link rel="preload" as="image" href="assets/img/gl-xu.jpg" media="print">
@@ -765,7 +765,7 @@ body.light-zone .rail-pct{color:#4a4335}
   .routes .rt-note{max-width:none}
 }
 
-.d-media.satimg{background-image:url(assets/map/base-2300.webp);background-repeat:no-repeat}
+.d-media.satimg{background-image:url(assets/map/base-2300.webp?v=2);background-repeat:no-repeat}
 
 /* ================= v11：州界 / 行进光点 / 打卡 ================= */
 .map-svg .l-trace{fill:none;stroke-width:3.6;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
@@ -1033,7 +1033,7 @@ body.light-zone .rail-pct{color:#6b6455}
 
     <div class="stage" id="stage">
       <div class="stage-canvas" id="stageCanvas">
-        <img class="map-base" id="mapBase" src="assets/map/base-1400.webp" width="1800" height="1270"
+        <img class="map-base" id="mapBase" src="assets/map/base-1400.webp?v=2" width="1800" height="1270"
              alt="" aria-hidden="true" decoding="async" fetchpriority="low">
         <svg class="map-svg" id="mapSvg" viewBox="0 0 1800 1270" preserveAspectRatio="none" role="img" aria-label="燕云十六州及周边形势卫星图">
           <g id="mapLayer"></g>
@@ -1807,7 +1807,7 @@ window.DATA={
     var dpr = window.devicePixelRatio || 1;
     // 3.24MB 的 5200 档只在“够大的屏 + 高密度像素 + 非省流量”时加载
     var wantHi = this.W >= 860 && dpr >= 1.5 && !save;
-    var hi = wantHi ? 'assets/map/base-5200.webp' : 'assets/map/base-2300.webp';
+    var hi = wantHi ? 'assets/map/base-5200.webp?v=2' : 'assets/map/base-2300.webp?v=2';
     if (this._baseWant === hi || !this.base) return;
     if (!force && this.k < this.kFit * 0.55) {
       var wait = this;
