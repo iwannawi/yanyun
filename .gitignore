@@ -1,0 +1,10 @@
+# 测试产物与临时文件
+tests/evidence/
+tests/report.md
+tests/results.json
+.tmp-tool-results/
+*.zip
+
+# 系统文件
+.DS_Store
+Thumbs.db
