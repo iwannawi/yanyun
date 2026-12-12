@@ -30,9 +30,22 @@ python3 run_tests.py          # 全量 119 条自动用例
 python3 run_tests.py C N A    # 指定分组
 ```
 
+## 在线地址
+
+- 正式站点：https://yanyun.iwannawi.top/
+- 仓库：https://github.com/iwannawi/yanyun
+
 ## 部署
 
-静态站点，根目录为 `site/`。Vercel 导入本仓库后把 **Root Directory** 设为 `site` 即可，无需构建命令。
+Vercel 项目 `yanyun` 已连接本仓库：**Root Directory = `site`**，无构建命令，`main` 分支推送即自动部署。
+
+改完站点后：
+
+```bash
+git add -A && git commit -m "说明改动" && git push
+```
+
+域名 `yanyun.iwannawi.top` 走 Cloudflare 代理指向 Vercel，`site/vercel.json` 负责缓存策略。
 
 站点内容约定：
 
