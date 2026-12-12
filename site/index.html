@@ -819,7 +819,7 @@ body.light-zone .rail-pct{color:#4a4335}
 .mk .lb{font-size:13px;font-weight:500}
 .mk.pass .lb{font-size:12.5px}
 
-@media(max-width:760px){.stage{touch-action:pan-y}.mk.geo{display:none}.mk .lb{font-size:12.5px;letter-spacing:.06em}.mk.state .lb{font-size:12.5px;padding:0 4px 1px}.mk.pass .lb{font-size:12px}}
+@media(max-width:760px){.stage{touch-action:pan-y}.mk.geo{display:none}.mk .lb{font-size:11.5px;letter-spacing:0}.mk.state .lb{font-size:11.5px;padding:0 3px 1px;letter-spacing:0}.mk.pass .lb{font-size:11px}.zoom-ui{right:10px;top:10px}.zoom-ui button{width:34px;height:32px;font-size:14px}.zoom-ui .reset{font-size:12px}}
 
 /* 地理注记：无点，只留字 */
 .mk.geo{width:0;height:0;pointer-events:none}
@@ -1862,7 +1862,7 @@ window.DATA={
 
   MapView.prototype.resize = function () {
     var r = this.stage.getBoundingClientRect();
-    if (this.marks) for (var mi = 0; mi < this.marks.length; mi++) this.marks[mi]._w = 0;
+    if (this.marks) for (var mi = 0; mi < this.marks.length; mi++) { this.marks[mi]._w = 0; this.marks[mi]._h = 0; }
     this.W = r.width; this.H = r.height;
     // 以十六州实际轮廓定首屏取景：整幅疆域完整入画，四周留白
     if (!this._fit) {
@@ -1879,7 +1879,7 @@ window.DATA={
       x0 = x0 / 1800; x1 = x1 / 1800; y0 = y0 / 1270; y1 = y1 / 1270;
       this._fit = { x0: x0, x1: x1, y0: y0, y1: y1 };
     }
-    var F = this._fit, pad = 1.30;
+    var F = this._fit, pad = this.W < 760 ? 1.06 : 1.30;
     var kFit = Math.min(this.W / ((F.x1 - F.x0) * pad), this.H / ((F.y1 - F.y0) * this.VY * pad));
     this.kFit = kFit;
     // 最小缩放 = 整幅底图刚好铺满视口（再小就露底），最大 = 十六州再放大 3.2 倍
@@ -1950,26 +1950,48 @@ window.DATA={
         // 标签避让：默认在右侧，靠右边缘时翻到左侧，仍冲突则上下错开
         var lbl = m._lbl || (m._lbl = el.querySelector('.lb'));
         if (!m._w) m._w = Math.ceil(lbl.getBoundingClientRect().width) || (m.ent.name.length * 12 + 6);
-        var w = m._w + 6;
-        var gap = m.kind === 'state' ? 16 : (m.kind === 'geo' ? 8 : 13);
-        var side = (x + gap + w > this.W - 6) ? -1 : 1;
-        if (m.ent.id === 'huan' && x - (this.marks[i]._w || 40) - 20 > 4) side = -1;
-        if (side < 0) lbl.style.left = (-(m._w + gap)) + 'px';
-        else lbl.style.left = gap + 'px';
-        var bx = side > 0 ? x + gap : x - gap - w;
-        bx = clamp(bx, 4, this.W - w - 4);
-        var cands = m.kind === 'geo' ? [0, -18, 18, -34] : (m.ent.id === 'huan' ? [-26, -44, 0, 26] : [0, -18, 18, -36, 36, -54, 54, -72, 72, -90, 90]);
-        var dy = 0, placed = false;
-        for (var ci = 0; ci < cands.length; ci++) {
-          var b = [bx, y - 9 + cands[ci], w, 18], hit = false, bi;
-          for (bi = 0; bi < boxes.length; bi++) {
-            var o = boxes[bi];
-            if (b[0] < o[0] + o[2] && b[0] + b[2] > o[0] && b[1] < o[1] + o[3] && b[1] + b[3] > o[1]) { hit = true; break; }
+        if (!m._h) m._h = Math.ceil(lbl.getBoundingClientRect().height) || 20;
+        var narrow = this.W < 760;
+        var w = m._w + 8;
+        var gap = narrow ? 9 : (m.kind === 'state' ? 16 : (m.kind === 'geo' ? 8 : 13));
+        var pref = (x + gap + w > this.W - 6) ? -1 : 1;
+        if (m.ent.id === 'huan' && x - (this.marks[i]._w || 40) - 20 > 4) pref = -1;
+        var sides = pref === -1 ? [-1, 1] : [1, -1];
+        var BH = m._h || 20;
+        var step = BH + 1;
+        var cands;
+        if (m.kind === 'geo') cands = [0, -18, 18, -34, 34];
+        else { cands = [0]; for (var ck = 1; ck <= 6; ck++) { cands.push(-step * ck, step * ck); } }
+        var ovArea = function (b) {
+          var sum = 0;
+          for (var bi = 0; bi < boxes.length; bi++) {
+            var o = boxes[bi], xo = Math.min(b[0] + b[2], o[0] + o[2]) - Math.max(b[0], o[0]);
+            var yo = Math.min(b[1] + b[3], o[1] + o[3]) - Math.max(b[1], o[1]);
+            if (xo > 0 && yo > 0) sum += xo * yo;
           }
-          if (!hit) { dy = cands[ci]; boxes.push(b); placed = true; break; }
+          return sum;
+        };
+        var pick = null, fb = null, fbOv = Infinity;
+        for (var si = 0; si < sides.length && !pick; si++) {
+          var sd = sides[si];
+          var bx = sd > 0 ? x + gap : x - gap - w;
+          bx = clamp(bx, 4, this.W - w - 4);
+          for (var ci = 0; ci < cands.length; ci++) {
+            var b = [bx, y - BH / 2 + cands[ci], w, BH];
+            if (b[1] < 2 || b[1] + BH > this.H - 34) continue;
+            var ov = ovArea(b);
+            if (ov === 0) { pick = { sd: sd, bx: bx, dy: cands[ci], b: b }; break; }
+            if (ov < fbOv) { fbOv = ov; fb = { sd: sd, bx: bx, dy: cands[ci], b: b }; }
+          }
         }
-        if (!placed) boxes.push([bx, y - 9, w, 18]);
-        el.style.setProperty('--dy', dy + 'px');
+        var fin = pick || fb;
+        if (!fin) {
+          var bx0 = clamp(pref > 0 ? x + gap : x - gap - w, 4, this.W - w - 4);
+          fin = { sd: pref, bx: bx0, dy: 0, b: [bx0, y - BH / 2, w, BH] };
+        }
+        lbl.style.left = (fin.bx - x + 7.5).toFixed(1) + 'px';
+        boxes.push(fin.b);
+        el.style.setProperty('--dy', fin.dy + 'px');
       }
     }
     var _vbw = (this.W / this.k) * 1800;   // 当前视野的 SVG 宽度
