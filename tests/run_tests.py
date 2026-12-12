@@ -750,7 +750,7 @@ def p07(b):
         ctx, p = open_page(b, 1440, 900, dpr=dpr)
         p.evaluate("document.querySelector('#map').scrollIntoView()")
         p.wait_for_timeout(3800)
-        out[dpr] = p.evaluate("(document.querySelector('#mapBase').getAttribute('src')||'').split('/').pop()")
+        out[dpr] = p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
         ctx.close()
     ok = "2300" in out[1] and "5200" in out[2]
     return ok, f"dpr1→{out[1]}, dpr2→{out[2]}"
@@ -878,12 +878,12 @@ def e03(b):
     ctx, p = open_page(b, 1440, 900, dpr=1)
     p.evaluate("document.querySelector('#map').scrollIntoView()")
     p.wait_for_timeout(3800)
-    a = p.evaluate("(document.querySelector('#mapBase').getAttribute('src')||'').split('/').pop()")
+    a = p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
     ctx.close()
     ctx2, p2 = open_page(b, 1440, 900, dpr=2)
     p2.evaluate("document.querySelector('#map').scrollIntoView()")
     p2.wait_for_timeout(4200)
-    c = p2.evaluate("(document.querySelector('#mapBase').getAttribute('src')||'').split('/').pop()")
+    c = p2.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
     ctx2.close()
     return a != c, f"dpr1={a} / dpr2={c}"
 
@@ -1067,6 +1067,19 @@ def c12(b):
                 bad.append(f"{i}-{k}:未闭合")
     total = sum(len(r) for rings in d["bpoly"] for r in rings)
     return not bad, f"异常环 {bad[:5]}；共 {total} 顶点"
+
+
+@case("C-13", "每州为单一连通区域（无飞地、无分离碎块）", "P0")
+def c13(b):
+    ctx, p = open_page(b)
+    d = data_of(p)
+    ctx.close()
+    names = [x["name"] for x in d["states"]]
+    multi = []
+    for i, rings in enumerate(d["bpoly"]):
+        if len(rings) > 1:
+            multi.append(f"{names[i] if i < len(names) else i}:{len(rings)}环")
+    return not multi, f"多块州 {multi[:6]}（共 {len(d['bpoly'])} 州，均单环={not multi}）"
 
 
 # ---------------------------------------------------------------- N 信息准确性
