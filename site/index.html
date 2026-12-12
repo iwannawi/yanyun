@@ -430,8 +430,12 @@ body.light-zone .chapters a.on i{color:var(--ochre)}
 .glory-list{margin-top:clamp(24px,3.4vw,48px)}
 .glory-list .gl:first-child{border-top:0;padding-top:clamp(6px,1vw,14px)}
 .gl{display:grid;grid-template-columns:clamp(92px,10vw,158px) minmax(0,1fr) clamp(128px,13vw,188px);gap:clamp(18px,3vw,52px);align-items:start;padding:clamp(26px,3.4vw,44px) 0;border-top:1px solid var(--hair)}
-.gl-y{font-family:var(--display);font-size:clamp(34px,4.4vw,62px);line-height:.92;letter-spacing:-.03em;color:var(--bone);font-variant-numeric:tabular-nums;white-space:nowrap}
-.gl-wide .gl-y{font-size:clamp(21px,2.35vw,32px);line-height:1.25;letter-spacing:0}
+.gl-y{display:flex;flex-direction:column;gap:5px;font-family:var(--display);color:var(--bone);font-variant-numeric:tabular-nums}
+.gl-era{font-family:var(--mono);font-size:11px;letter-spacing:.28em;color:var(--bone-2);opacity:.82;line-height:1}
+.gl-num{display:block;font-size:clamp(42px,4.4vw,62px);line-height:.92;letter-spacing:-.03em;white-space:nowrap}
+.gl-num b{font-weight:inherit}
+.gl-num.multi{display:flex;flex-direction:column;align-items:flex-start;gap:3px;line-height:1}
+.gl-num.multi i{font-style:normal;font-size:.5em;opacity:.6;line-height:1;padding:3px 0 3px .34em}
 .gl:nth-child(2) .gl-y{color:var(--ember)}
 .gl-b{display:flex;flex-direction:column;gap:12px;max-width:70ch}
 /* 人物像：右侧一栏，月白展签（浅纸托 + 墨色名，不再用黑板） */
@@ -2871,7 +2875,7 @@ document.addEventListener('click', function (e) {
     var zh = zhEl ? zhEl.textContent.replace(/[（）]/g, '') : '';
     $('#lbMeta').innerHTML = (zh ? esc(zh) + '　·　' : '') + esc(p.where) + '　·　' + esc(p.year) +
       (p.lv ? '<span class="lb-lv">' + esc(p.lv) + '</span>' : '');
-    var rows = [['历史', p['in']], ['典故', p.st], ['价值', p.va], ['地址', p.ad], ['开放', p.hr], ['门票', p.fe], ['预约', p.bk]];
+    var rows = [['历史', p['in']], ['掌故', p.st], ['价值', p.va], ['地址', p.ad], ['开放', p.hr], ['门票', p.fe], ['预约', p.bk]];
     $('#lbFacts').innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
     }).join('');
@@ -2945,8 +2949,13 @@ document.addEventListener('click', function (e) {
     var g = $('#gloryList');
     D.glory.forEach(function (x) {
       var d = document.createElement('div');
-      d.className = 'gl' + (String(x.year).length > 4 ? ' gl-wide' : '');
-      d.innerHTML = '<span class="gl-y">' + esc(x.year) + '</span>' +
+      d.className = 'gl';
+      var yHtml = /—/.test(x.year)
+        ? '<span class="gl-num multi">' + x.year.split('—').map(function (v, n) {
+            return (n ? '<i>—</i>' : '') + '<b>' + esc(v) + '</b>';
+          }).join('') + '</span>'
+        : '<span class="gl-num">' + esc(x.year) + '</span>';
+      d.innerHTML = '<div class="gl-y"><span class="gl-era">公元</span>' + yHtml + '</div>' +
         '<div class="gl-b"><span class="gl-who">' + esc(x.who) + '</span><h3>' + esc(x.title) + '</h3>' +
         '<p>' + esc(x.body) + '</p><span class="gl-where">' + esc(x.where) + '</span></div>' +
         (x.portrait ? '<figure class="gl-p"><img src="assets/img/' + esc(x.portrait) + '.jpg" alt="' + esc(x.who) +
