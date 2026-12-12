@@ -71,6 +71,7 @@
   --max:1560px;
   --sans:"PingFang SC","Hiragino Sans GB","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"SF Mono","JetBrains Mono","Roboto Mono",ui-monospace,"Menlo",Consolas,monospace;
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong",SimSun,serif;
   --white:#fff;
   --ink-900:#17150f;
   --ink-950:#141210;
@@ -251,9 +252,11 @@ body.light-zone .chapters a.on i{color:var(--ochre)}
 .map-head .sec-head{flex:1;min-width:260px}
 .map-hint{font-family:var(--mono);font-size:12.5px;letter-spacing:.18em;color:var(--dim);padding-bottom:20px}
 .stage{position:relative;height:80vh;height:80svh;min-height:520px;margin-top:clamp(22px,3vw,40px);overflow:hidden;background:#101619;cursor:grab;touch-action:none}
+/* 缩小到极限时底图小于视口，露空处用同源地形放大模糊垫底，避免整片死黑 */
+.stage::before{content:"";position:absolute;inset:-6%;z-index:0;background:url(assets/map/base-1400.webp?v=2) center/cover no-repeat;filter:blur(26px) saturate(.85) brightness(.52);transform:scale(1.04);pointer-events:none}
 .stage::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;box-shadow:inset 0 0 90px 10px rgba(16,12,6,.28)}
 .stage.dragging{cursor:grabbing}
-.stage-canvas{position:absolute;inset:0}
+.stage-canvas{position:absolute;inset:0;z-index:1}
 .base-wrap{position:absolute;inset:0;overflow:hidden;pointer-events:none;transform:translateZ(0);-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.6) 4%,#000 12%,#000 88%,rgba(0,0,0,.6) 96%,transparent 100%),linear-gradient(180deg,transparent 0,rgba(0,0,0,.6) 4%,#000 12%,#000 88%,rgba(0,0,0,.6) 96%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.6) 4%,#000 12%,#000 88%,rgba(0,0,0,.6) 96%,transparent 100%),linear-gradient(180deg,transparent 0,rgba(0,0,0,.6) 4%,#000 12%,#000 88%,rgba(0,0,0,.6) 96%,transparent 100%);mask-composite:intersect;-webkit-mask-size:100% 100%;mask-size:100% 100%;filter:saturate(.86) contrast(1.06) brightness(1.02)}
 .map-base{position:absolute;left:0;top:0;width:1800px;height:1270px;max-width:none;transform-origin:0 0;pointer-events:none;user-select:none;-webkit-user-drag:none;will-change:transform;transition:opacity .3s linear}
 .map-base.loading{opacity:.35}
@@ -263,7 +266,7 @@ body.light-zone .chapters a.on i{color:var(--ochre)}
 .g-tower{fill:#e2ecec;fill-opacity:.97;stroke:#161d1f;stroke-width:.16;stroke-opacity:.9}
 .l-fill{fill-rule:evenodd;fill-opacity:.22}
 .map-svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.markers{position:absolute;inset:0;pointer-events:none}
+.markers{position:absolute;inset:0;z-index:2;pointer-events:none}
 .mk{position:absolute;width:15px;height:15px;transform:translate(-50%,-50%);pointer-events:auto;display:block;padding:0;background:none;transition:opacity .3s}
 .mk .ring{position:absolute;inset:0;width:15px;height:15px;transition:.3s}
 .mk .ring::before{content:"";position:absolute;inset:0;border:1px solid rgba(250,243,226,.92);border-radius:50%;box-shadow:0 0 0 1px rgba(12,10,6,.45);transition:.3s}
@@ -833,7 +836,7 @@ body.light-zone .rail-pct{color:#4a4335}
 .mk .lb{font-size:13px;font-weight:500}
 .mk.pass .lb{font-size:12.5px}
 
-@media(max-width:760px){.stage{touch-action:pan-y}.mk.geo{display:none}.mk .lb{font-size:11.5px;letter-spacing:0}.mk.state .lb{font-size:11.5px;padding:0 3px 1px;letter-spacing:0}.mk.pass .lb{font-size:11px}.zoom-ui{right:10px;top:10px}.zoom-ui button{width:34px;height:32px;font-size:14px}.zoom-ui .reset{font-size:12px}}
+@media(max-width:760px){.stage{touch-action:pan-y}.mk.geo:not(.k-far){display:none}#stage:not(.farview) .mk.geo.k-far{opacity:1}.mk.geo.k-far .lb{font-size:10.5px;letter-spacing:0;-webkit-text-stroke:.5px rgba(0,0,0,.8)}.mk .lb{font-size:11.5px;letter-spacing:0}.mk.state .lb{font-size:11.5px;padding:0 3px 1px;letter-spacing:0}.mk.pass .lb{font-size:11px}.zoom-ui{right:10px;top:10px}.zoom-ui button{width:34px;height:32px;font-size:14px}.zoom-ui .reset{font-size:12px}}
 
 /* 地理注记：无点，只留字 */
 .mk.geo{width:0;height:0;pointer-events:none}
@@ -1406,7 +1409,7 @@ body.light-zone .rail-pct{color:#6b6455}
   </div>
 </footer>
 
-<aside class="drawer" id="drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+<aside class="drawer" id="drawer" aria-hidden="true" inert role="dialog" aria-modal="true" aria-labelledby="dTitle">
       <button class="drawer-x" id="drawerX" aria-label="关闭" type="button">×</button>
       <div class="drawer-media"><div class="d-media" id="dMedia" role="img" aria-label=""></div><span class="drawer-tag" id="dTag"></span></div>
       <div class="drawer-body">
@@ -1425,7 +1428,7 @@ body.light-zone .rail-pct{color:#6b6455}
       </div>
     </aside>
 
-<div class="lightbox" id="lightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+<div class="lightbox" id="lightbox" aria-hidden="true" inert role="dialog" aria-modal="true" aria-labelledby="lbTitle">
   <button class="lb-x" id="lbX" aria-label="关闭" type="button">×</button>
   <figure class="lb-fig">
     <img id="lbImg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="" width="1200" height="1500" decoding="async">
@@ -1460,7 +1463,7 @@ window.DATA={
     {"id":"wu","name":"武州","now":"河北宣化","group":"山后","line":"京张通道的咽喉，洋河绕城而过，桑干河在其南；辽代壁画墓群是了解辽代社会最重要的实物。","facts":["唐末置武州，治今宣化。","京张通道的咽喉，洋河从城北流过；两河在怀来汇成永定河。","辽代壁画墓群是了解辽代社会最重要的实物。"],"chips":["北魏·广宁郡","唐末·武州","辽·归化州","明·宣府"],"uv":[0.52945,0.42500],"see":"清远楼、镇朔楼、拱极楼在同一条轴线上；下八里辽墓壁画是辽代生活的实录。","how":"张家口—宣化 30 分钟，城区步行","km2":5770},
     {"id":"yun","name":"云州","now":"山西大同","group":"山后","line":"山后九州的核心。北魏在此建都，辽在此设西京，明为九边之一的大同镇。","facts":["北魏都城平城，十六州里唯一的北朝都城。","辽在此设西京，与南京并称两京。","明为九边之一的大同镇。"],"chips":["北魏·平城","唐·云州","辽·西京","明·大同府"],"uv":[0.48055,0.44528],"see":"云冈、华严寺、善化寺、古城墙，一天看不完；大同古城内可骑车串。","how":"大同南站，北京 1 小时 40 分","km2":9378},
     {"id":"ying2","name":"应州","now":"山西应县","group":"山后","line":"州城不大，却留下世界上现存最高、最古的楼阁式木塔。","facts":["唐置应州，治今应县。","州城不大，辽金时是桑干河谷的节点。","佛宫寺释迦塔是世界现存最高、最古的木塔。"],"chips":["汉·雁门郡地","北魏·桑干郡","唐·应州","辽金元·应州"],"uv":[0.47750,0.46638],"see":"木塔就是县城地标，净土寺在旁边；县城小，半天足够。","how":"大同—应县 1 小时，县城步行","km2":3579},
-    {"id":"huan","name":"寰州","now":"山西朔州东","group":"山后","line":"桑干河上游的小州，置州仅七十余年即废；今地对应马邑一带。","facts":["后唐天成元年（926）以马邑县置寰州，治寰清县。","后晋天福年间随十六州入辽，是十六州里最晚设置、也最小的一个。","辽统和中废州，寰清改马邑县，故城在今朔州东。","今地对应马邑一带，古城夯土遗址尚存。"],"chips":["汉·雁门郡地","北魏·马邑郡","唐·寰州","辽·废州"],"uv":[0.46944,0.47047],"see":"州城早废，故址在桑干河南岸的台地上；北面的神头泉、马邑古城可顺路看。","how":"朔州—山阴 40 分钟，自驾最方便","km2":1610,"capMoved":true,"dy":-15},
+    {"id":"huan","name":"寰州","now":"山西朔州东","group":"山后","line":"桑干河上游的小州，置州仅七十余年即废；今地对应马邑一带。","facts":["后唐天成元年（926）以马邑县置寰州，治寰清县。","后晋天福年间随十六州入辽，是十六州里最晚设置、也最小的一个。","辽统和中废州，寰清改马邑县，故城在今朔州东。","今地对应马邑一带，古城夯土遗址尚存。"],"chips":["汉·雁门郡地","北魏·马邑郡","唐·寰州","辽·废州"],"uv":[0.46944,0.47047],"see":"州城早废，故址在桑干河南岸的台地上；北面的神头泉、马邑古城可顺路看。","how":"朔州—山阴 40 分钟，自驾最方便","km2":1610,"side":-1,"dy":-15},
     {"id":"shuo","name":"朔州","now":"山西朔州","group":"山后","line":"雁门关北口；986 年陈家谷之战就发生在这里。","facts":["秦汉为马邑，北朝置朔州。","雁门关北口，是晋北的门户。","986 年陈家谷之战发生在这里。"],"chips":["汉·马邑","隋·马邑郡","唐·朔州","辽金元·朔州"],"uv":[0.45639,0.47567],"see":"崇福寺、马邑博物馆在城里；雁门关在城南 40 分钟。","how":"朔州站，太原 1.5 小时","km2":6002},
     {"id":"yu","name":"蔚州","now":"河北蔚县","group":"山后","line":"飞狐陉东口，连接河北与山西的横向通道；太行北段最高峰小五台山在其境内。","facts":["北周大象二年（579）置蔚州，初治灵丘；唐开元间徙治安边，即今蔚县。","飞狐陉东口，连接河北与山西的横向通道。","小五台山在其境内，是太行北段最高峰。"],"chips":["北周·蔚州","唐·蔚州","辽·蔚州","明·蔚州卫"],"uv":[0.51611,0.45512],"see":"暖泉古镇的打树花、西古堡、蔚州署；剪纸是本地手艺，老城里的窗花都是真的。","how":"张家口—蔚县 2 小时，或自驾京蔚高速","km2":11307}
   ],
@@ -1863,8 +1866,9 @@ window.DATA={
     var F = this._fit, pad = this.W < 760 ? 1.06 : 1.30;
     var kFit = Math.min(this.W / ((F.x1 - F.x0) * pad), this.H / ((F.y1 - F.y0) * this.VY * pad));
     this.kFit = kFit;
-    // 最小缩放 = 整幅底图刚好铺满视口（再小就露底），最大 = 十六州再放大 3.2 倍
-    // 最小缩放 = 底图刚好铺满视口（不露边），留 2% 余量保证中心不被强制归零
+    // 最大缩放 = 十六州再放大 3.2 倍
+    // 最小缩放取宽、高两向所需较小者：保证整幅疆域完整入画；此时底图可能小于视口，
+    // 露空处由 .stage::before 的同源模糊衬底承接，不再是一片死黑
     this.kmin = Math.min(this.W, this.H / this.VY) * 0.98;
     this.kmax = kFit * 3.2;
     if (!this._inited) {
@@ -1893,7 +1897,7 @@ window.DATA={
     }
   };
 
-  MapView.prototype.setZoom = function (k, px, py) {
+  MapView.prototype.setZoom = function (k, px, py, defer) {
     px = px === undefined ? this.W / 2 : px;
     py = py === undefined ? this.H / 2 : py;
     var u = this.cx + (px - this.W / 2) / this.k;
@@ -1903,7 +1907,7 @@ window.DATA={
     this.cy = v - (py - this.H / 2) / (this.k * this.VY);
     if (this.marks) for (var zb = 0; zb < this.marks.length; zb++) this.marks[zb]._blk = false;
     this.clampView();
-    this.render();
+    if (defer) this.scheduleRender(); else this.render();
     if (this.k > this.kFit * 0.8) this.loadBase();
   };
 
@@ -1940,8 +1944,10 @@ window.DATA={
       var m = this.marks[i], el = m.el;
       var x = this.W / 2 + (m.uv[0] - this.cx) * this.k;
       var y = this.H / 2 + (m.uv[1] - this.cy) * this.k * this.VY;
+      var narrow = this.W < 760;
       var vis = m.kind === 'state' ? (this.layer.states && !farNow)
-        : (m.kind === 'geo' ? (!farNow || m.isFar) : (this.layer.passes && !farNow));
+        : (m.kind === 'geo' ? (m.isFar ? (narrow || farNow) : (!farNow && !narrow))
+          : (this.layer.passes && !farNow));
       if (x < -60 || y < -60 || x > this.W + 60 || y > this.H + 60) vis = false;
       el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
       el.classList.toggle('hide', !vis || !!m._blk);
@@ -1952,19 +1958,18 @@ window.DATA={
         var lbl = m._lbl || (m._lbl = el.querySelector('.lb'));
         if (!m._w) m._w = Math.ceil(lbl.getBoundingClientRect().width) || (m.ent.name.length * 12 + 6);
         if (!m._h) m._h = Math.ceil(lbl.getBoundingClientRect().height) || 20;
-        var narrow = this.W < 760;
         var w = m._w + (m.kind === 'geo' ? 18 : 8);
         var gap = narrow ? 9 : (m.kind === 'state' ? 16 : (m.kind === 'geo' ? 8 : 13));
         var isGeo = m.kind === 'geo';
         var pref = (x + gap + w > this.W - 6) ? -1 : 1;
         if (m.ent && m.ent.side) pref = m.ent.side;
-        if (m.ent.id === 'huan' && x - (this.marks[i]._w || 40) - 20 > 4) pref = -1;
+
         var sides = isGeo ? [0, -1, 1] : (pref === -1 ? [-1, 1] : [1, -1]);
         var BH = m._h || 20;
         var step = BH + 1;
         var cands;
         if (m.kind === 'geo') cands = [0, -16, 16, -32, 32, -48, 48, -64, 64, -80, 80];
-        else { cands = [0]; for (var ck = 1; ck <= 2; ck++) { cands.push(-step * ck, step * ck); } }
+        else { var lim = narrow ? 3 : 2; cands = [0]; for (var ck = 1; ck <= lim; ck++) { cands.push(-step * ck, step * ck); } }
         var ovArea = function (b) {
           var sum = 0;
           for (var bi = 0; bi < boxes.length; bi++) {
@@ -2166,25 +2171,30 @@ MapView.prototype._bindPointer = function () {
       return !!(t && t.closest && t.closest('.stage-ui,.zoom-ui,.state-strip,.route-bar,.mk'));
     }
 
+    var glideRaf = 0;
+    function stopGlide() {
+      if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; }
+    }
     function endDrag() {
       if (!drag) return;
       stage.classList.remove('dragging');
       drag = null;
+      stopGlide();
       var speed = Math.min(1, Math.hypot(vx, vy));
-      if (speed < .06) return;
+      if (speed < .06 || reduceMotion) return;
       var t0 = performance.now(), dur = 640;
       (function glide(now) {
         var k = clamp(1 - (now - t0) / dur, 0, 1), decay = k * k;
         self.cx -= (vx * speed * decay * 130) / self.k;
         self.cy -= (vy * speed * decay * 130) / (self.k * self.VY);
         self.clampView(); self.render();
-        if (k > 0) requestAnimationFrame(glide);
+        glideRaf = k > 0 ? requestAnimationFrame(glide) : 0;
       })(t0);
     }
 
     stage.addEventListener('pointerdown', function (e) {
-      pts[e.pointerId] = [e.clientX, e.clientY];
       if (inUI(e.target)) return;
+      pts[e.pointerId] = [e.clientX, e.clientY];
       if (Object.keys(pts).length > 1) { drag = null; return; }
       stage.setPointerCapture(e.pointerId);
       drag = { x: e.clientX, y: e.clientY, cx: self.cx, cy: self.cy };
@@ -2202,7 +2212,7 @@ MapView.prototype._bindPointer = function () {
         var d = Math.hypot(a[0] - b[0], a[1] - b[1]);
         if (pinch && pinch.d > 0) {
           var rp = stage.getBoundingClientRect();
-          self.setZoom(self.k * (d / pinch.d), (a[0] + b[0]) / 2 - rp.left, (a[1] + b[1]) / 2 - rp.top);
+          self.setZoom(self.k * (d / pinch.d), (a[0] + b[0]) / 2 - rp.left, (a[1] + b[1]) / 2 - rp.top, true);
         }
         pinch = { d: d };
         return;
@@ -2258,7 +2268,10 @@ MapView.prototype._bindPointer = function () {
     $('#zoomIn').addEventListener('click', function () { self.setZoom(self.k * 1.45); });
     $('#zoomOut').addEventListener('click', function () { self.setZoom(self.k / 1.45); });
     $('#zoomReset').addEventListener('click', function () {
-      self.flyTo(.556, .548, self.kmin * 1.14, 700);
+      var F = self._fit;
+      var cx = F ? (F.x0 + F.x1) / 2 : .556;
+      var cy = F ? (F.y0 + F.y1) / 2 : .548;
+      self.flyTo(cx, cy, self.kFit, 700);
     });
 
     $$('.seg button').forEach(function (b) {
@@ -2283,7 +2296,10 @@ MapView.prototype._bindPointer = function () {
     var ent = ENT[id];
     if (!ent) return;
     this.selectedId = id;
-    if (type === 'state' && fly) this.flyTo(ent.uv[0], ent.uv[1], Math.max(this.kmin * 2.1, this.k * 1.2), 800);
+    if (type === 'state' && fly) {
+      this._panShift = 0;   // 相机已飞到目标，抽屉关闭时不再二次偏移
+      this.flyTo(ent.uv[0], ent.uv[1], Math.max(this.kmin * 2.1, this.k * 1.2), 800);
+    }
     this.render();
     openDrawer(ent);
     // 索引条高亮
@@ -2632,7 +2648,7 @@ document.addEventListener('click', function (e) {
     tr.innerHTML = '';
     var rows = ent.type === 'state'
       ? [['州境', ent.km2 ? '约 ' + (ent.km2 / 10000).toFixed(1) + ' 万平方公里（示意）' : ''], ['看点', ent.see], ['到达', ent.how]]
-      : [['走法', ent.tip], ['方位', ENT[ent.zhou].name + ' 一侧 · ' + ENT[ent.zhou].now]];
+      : [['走法', ent.tip], ['方位', (ENT[ent.zhou] ? ENT[ent.zhou].name + ' 一侧 · ' + ENT[ent.zhou].now : '')]];
     rows.forEach(function (r) {
       if (!r[1]) return;
       var d = document.createElement('div');
@@ -2688,12 +2704,16 @@ document.addEventListener('click', function (e) {
     }
     if (!wasOpen) drawerReturn = document.activeElement;
     drawer.classList.add('open');
+    drawer.removeAttribute('inert');
     drawer.setAttribute('aria-hidden', 'false');
     drawerOpen = true;
     document.body.classList.add('drawer-open');
     document.body.classList.add('drawer-lock');
     if (!wasOpen) $('#drawerX').focus();
-    if (MAP && !wasOpen && window.innerWidth > 760) MAP.panBy(-210);
+    if (MAP && !wasOpen && window.innerWidth > 760) {
+      MAP.panBy(-210);
+      MAP._panShift = (MAP._panShift || 0) - 210;
+    }
   }
 
   function closeDrawer() {
@@ -2705,7 +2725,9 @@ document.addEventListener('click', function (e) {
     if (drawerReturn && drawerReturn.focus) drawerReturn.focus();
     drawerReturn = null;
     drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('inert', '');
     if (MAP) {
+      if (MAP._panShift) { MAP.panBy(-MAP._panShift); MAP._panShift = 0; }
       MAP.selectedId = null;
       MAP.render();
       $$('#stateStrip button').forEach(function (b) { b.classList.remove('on'); });
@@ -2887,6 +2909,7 @@ document.addEventListener('click', function (e) {
       if (q && q.f) { var pre = new Image(); pre.src = 'assets/img/' + q.f + '.jpg'; }
     });
     lightbox.classList.add('open');
+    lightbox.removeAttribute('inert');
     lightbox.setAttribute('aria-hidden', 'false');
     document.body.classList.add('locked');
     $('#lbX').focus();
@@ -2900,6 +2923,7 @@ document.addEventListener('click', function (e) {
     if (back && back.focus) back.focus();
     lbReturn = null;
     lightbox.setAttribute('aria-hidden', 'true');
+    lightbox.setAttribute('inert', '');
   }
   $('#lbX').addEventListener('click', closeLightbox);
   $('#lbPrev').addEventListener('click', function () { openLightbox(lbIndex - 1); });
@@ -2932,12 +2956,11 @@ document.addEventListener('click', function (e) {
       row.querySelectorAll('.rt-go').forEach(function (b) {
         b.addEventListener('click', function (e) {
           e.stopPropagation();
-          $('#map').scrollIntoView({ behavior: 'smooth', block: 'start' });
-          setTimeout(function () {
-            if (!MAP) return;
-            MAP.focusRoute(b.dataset.route, +b.dataset.plan);
-            MAP.playRoute();
-          }, 620);
+          if (!MAP) return;
+          /* 先定路线再滚屏：不依赖 620ms 的猜测延时，连点也不会互相打架 */
+          MAP.focusRoute(b.dataset.route, +b.dataset.plan);
+          MAP.playRoute();
+          $('#map').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
         });
       });
       list.appendChild(row);
@@ -3025,7 +3048,8 @@ document.addEventListener('click', function (e) {
       var d = Math.sqrt(dx * dx + dy * dy) * q.w;
       if (d < bd) { bd = d; best = q; }
     }
-    return best ? best.n : '';
+    /* 超过约 4 个纬度/经度就只报经纬度：不然鼠标在蒙古高原腹地也会标成「山海关」 */
+    return best && bd < 120 ? best.n : '';
   }
 
   function setDefaultCoord() {
@@ -3048,7 +3072,9 @@ document.addEventListener('click', function (e) {
     scrollTick = true;
     requestAnimationFrame(function () {
       scrollTick = false;
-      if (scrollPending) { scrollPending = false; onScrollAll(); return; }
+      /* 直接应用本帧最后一次位置：原先递归重排会让滚动全程只排队、不落地 */
+      scrollPending = false;
+      scrollY = window.pageYOffset || document.documentElement.scrollTop;
       applyScroll();
     });
   }
@@ -3059,8 +3085,8 @@ document.addEventListener('click', function (e) {
     onScroll();
     var sc = y > 60;
     if (sc !== _scrolled) { _scrolled = sc; document.body.classList.toggle('scrolled', sc); }
-    var R = secTopById.routes || [0, 0], G = secTopById.guide || [0, 0];
-    var lt = R[0], gf = G[0], gh = G[1];
+    var R = secTopById.routes || [0, 0], Gd = secTopById.guide || [0, 0];
+    var lt = R[0], gf = Gd[0], gh = Gd[1];
     var mid = y + viewH / 2;
     var GL = secTopById.glory || [0, 0], glEnd = GL[0] + GL[1];
     if (_seamH === null) {

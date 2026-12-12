@@ -277,16 +277,15 @@ def f03(b):
     get = lambda: p.evaluate("document.querySelector('#mapBase').style.transform + '|' + document.querySelector('#mapSvg').getAttribute('viewBox')")
     a = get()
     p.evaluate("document.querySelector('#zoomIn').click()")
-    p.wait_for_timeout(350)
+    p.wait_for_timeout(300)
+    p.evaluate("document.querySelector('#zoomIn').click()")
+    p.wait_for_timeout(400)
     b1 = get()
-    p.evaluate("document.querySelector('#zoomOut').click()")
-    p.wait_for_timeout(350)
-    c = get()
     p.evaluate("document.querySelector('#zoomReset').click()")
-    p.wait_for_timeout(900)
+    p.wait_for_timeout(1000)
     d = get()
     ctx.close()
-    return a != b1 and c != d, f"放大变化={a!=b1}，复位变化={c!=d}"
+    return a != b1 and d == a, f"放大变化={a!=b1}，复位回初值={d==a}"
 
 
 @case("F-04", "滚轮在图上缩放、在州名条上归还页面", "P1")
@@ -1080,6 +1079,31 @@ def c13(b):
         if len(rings) > 1:
             multi.append(f"{names[i] if i < len(names) else i}:{len(rings)}环")
     return not multi, f"多块州 {multi[:6]}（共 {len(d['bpoly'])} 州，均单环={not multi}）"
+
+
+@case("C-14", "手机端地理注记至少保留一批（不再整层隐藏）", "P1")
+def c14(b):
+    ctx, p = open_page(b, 390, 844, 2, mobile=True)
+    p.evaluate("document.querySelector('#map').scrollIntoView({block:'start'})")
+    p.wait_for_timeout(1200)
+    n = p.evaluate("""()=>[...document.querySelectorAll('.mk.geo.k-far')]
+        .filter(e=>{const s=getComputedStyle(e);return s.display!=='none'&&s.opacity!=='0'&&e.querySelector('.lb').getBoundingClientRect().width>0}).length""")
+    ctx.close()
+    return n >= 5, f"手机可见远景地标 {n} 条（阈值 5）"
+
+
+@case("C-15", "滚动过程中进度条实时更新，不等滚动停止", "P1")
+def c15(b):
+    ctx, p = open_page(b)
+    seq = []
+    for y in (1200, 3200, 5600):
+        p.evaluate(f"window.scrollTo(0,{y})")
+        p.wait_for_timeout(220)
+        seq.append(p.evaluate("document.getElementById('railPct').textContent"))
+    ctx.close()
+    vals = [int(x) for x in seq]
+    ok = vals == sorted(vals) and len(set(vals)) == 3 and vals[-1] > vals[0]
+    return ok, f"滚动中读数 {seq}（须递增且各不相同）"
 
 
 # ---------------------------------------------------------------- N 信息准确性
