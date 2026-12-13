@@ -1910,6 +1910,21 @@ window.DATA={
     this.clampView();
     if (defer) this.scheduleRender(); else this.render();
     if (this.k > this.kFit * 0.8) this.loadBase();
+    this.freeze(200);
+  };
+
+  /* 手势期间冻结标签重排：指针停下 200ms 后再整体摆一次，避免州名来回跳 */
+  MapView.prototype.freeze = function (ms, settle) {
+    var self = this;
+    this._gesture = true;
+    if (this._gt) clearTimeout(this._gt);
+    this._gt = setTimeout(function () {
+      self._gt = 0; self._gesture = false;
+      if (self.marks) for (var i = 0; i < self.marks.length; i++) self.marks[i]._blk = false;
+      self._settle = !!settle;         // 平移收尾：沿用原落点，不重新搜索位置
+      self.render();
+      self._settle = false;
+    }, ms == null ? 200 : ms);
   };
 
   /* 同一帧内多次手势事件只重绘一次 */
@@ -1962,15 +1977,35 @@ window.DATA={
         var w = m._w + (m.kind === 'geo' ? 18 : 8);
         var gap = narrow ? 9 : (m.kind === 'state' ? 16 : (m.kind === 'geo' ? 8 : 13));
         var isGeo = m.kind === 'geo';
+        var BH = m._h || 20;
+
+        /* 手势中（拖动 / 双指 / 连续缩放）：标签钉在锚点的相对位置，
+           整组随图平移，不重新判重叠——否则每帧重排会让州名在点位四周来回跳 */
+        function paint(bx, dyv) {
+          if (isGeo) {
+            lbl.style.removeProperty('left');
+            lbl.style.setProperty('--dx', (bx + w / 2 - x).toFixed(1) + 'px');
+          } else {
+            lbl.style.left = (bx - x + 7.5).toFixed(1) + 'px';
+          }
+          el.style.setProperty('--dy', dyv + 'px');
+        }
+        if ((this._gesture || this._settle) && m._off) {
+          var bxg = clamp(x + m._off.x, 8, Math.max(8, this.W - w - 8));
+          paint(bxg, m._off.y);
+          boxes.push([bxg, y - BH / 2 + m._off.y, w, BH]);
+          continue;
+        }
+
         var pref = (x + gap + w > this.W - 6) ? -1 : 1;
         if (m.ent && m.ent.side) pref = m.ent.side;
+        if (m._sd === -1 || m._sd === 1) pref = m._sd;   // 滞回：沿用上次侧位，减少左右翻面
 
         var sides = isGeo ? [0, -1, 1] : (pref === -1 ? [-1, 1] : [1, -1]);
-        var BH = m._h || 20;
         var step = BH + 1;
         var cands;
         if (m.kind === 'geo') cands = [0, -16, 16, -32, 32, -48, 48, -64, 64, -80, 80];
-        else { var lim = narrow ? 3 : 2; cands = [0]; for (var ck = 1; ck <= lim; ck++) { cands.push(-step * ck, step * ck); } }
+        else { var lim = 2; cands = [0]; for (var ck = 1; ck <= lim; ck++) { cands.push(-step * ck, step * ck); } }
         var ovArea = function (b) {
           var sum = 0;
           for (var bi = 0; bi < boxes.length; bi++) {
@@ -1980,7 +2015,18 @@ window.DATA={
           }
           return sum;
         };
-        var pick = null, fb = null, fbOv = Infinity;
+        /* 上次的落点仍然干净就继续用它，避免只因移动几像素就换位置 */
+        var prev = null;
+        if (m._off) {
+          /* 落点沿用：越界只做最小夹取，不推倒重排——地图平移时州名不该换地方 */
+          var pcx = clamp(x + m._off.x, 8, Math.max(8, this.W - w - 8));
+          var pcy = clamp(y - BH / 2 + m._off.y, (pcx < 230 ? 74 : 6), Math.max(6, this.H - 76 - BH));
+          var pb = [pcx, pcy, w, BH];
+          var tol = m.kind === 'geo' ? 6 : 26;
+          if (ovArea(pb) < tol) prev = pb;
+        }
+        var pick = prev ? { sd: pref, bx: prev[0], dy: prev[1] - (y - BH / 2), b: prev } : null;
+        var fb = null, fbOv = Infinity;
         for (var si = 0; si < sides.length && !pick; si++) {
           var sd = sides[si];
           var bx = isGeo ? x - w / 2 + sd * w * 0.40 : (sd > 0 ? x + gap : x - gap - w);
@@ -2002,14 +2048,10 @@ window.DATA={
           var bx0 = clamp(pref > 0 ? x + gap : x - gap - w, 8, rl0);
           fin = { sd: pref, bx: bx0, dy: clamp(y - BH / 2, 6, this.H - 76 - BH) - (y - BH / 2), b: [bx0, y - BH / 2, w, BH] };
         }
-        if (isGeo) {
-          lbl.style.removeProperty('left');
-          lbl.style.setProperty('--dx', (fin.bx + w / 2 - x).toFixed(1) + 'px');
-        } else {
-          lbl.style.left = (fin.bx - x + 7.5).toFixed(1) + 'px';
-        }
+        paint(fin.bx, fin.dy);
         boxes.push(fin.b);
-        el.style.setProperty('--dy', fin.dy + 'px');
+        m._off = { x: fin.bx - x, y: fin.dy };   // 记下落点，供手势期间复用
+        m._sd = fin.sd;
       }
     }
     this.updateScale();
@@ -2165,17 +2207,22 @@ window.DATA={
 
 MapView.prototype._bindPointer = function () {
     var self = this, stage = this.stage;
-    var drag = null, pinch = null, pts = {}, vx = 0, vy = 0, lastT = 0;
+    var drag = null, pinch = null, pts = {}, vx = 0, vy = 0, lastT = 0, moved = false;
     var coordLat = $('#coordLat'), coordLon = $('#coordLon');
 
+    /* 只有真正的控件区才算禁区；州名标记要能作为拖动起点，否则手指落在标签上就拖不动 */
     function inUI(t) {
-      return !!(t && t.closest && t.closest('.stage-ui,.zoom-ui,.state-strip,.route-bar,.mk'));
+      return !!(t && t.closest && t.closest('.stage-ui,.zoom-ui,.state-strip,.route-bar'));
     }
 
     var glideRaf = 0;
     function stopGlide() {
       if (glideRaf) { cancelAnimationFrame(glideRaf); glideRaf = 0; }
     }
+    stage.addEventListener('click', function (e) {
+      if (Date.now() < (self._suppress || 0)) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
     function endDrag() {
       if (!drag) return;
       stage.classList.remove('dragging');
@@ -2189,7 +2236,8 @@ MapView.prototype._bindPointer = function () {
         self.cx -= (vx * speed * decay * 130) / self.k;
         self.cy -= (vy * speed * decay * 130) / (self.k * self.VY);
         self.clampView(); self.render();
-        glideRaf = k > 0 ? requestAnimationFrame(glide) : 0;
+        if (k > 0) { self.freeze(240, true); glideRaf = requestAnimationFrame(glide); }
+        else glideRaf = 0;
       })(t0);
     }
 
@@ -2198,7 +2246,8 @@ MapView.prototype._bindPointer = function () {
       pts[e.pointerId] = [e.clientX, e.clientY];
       if (Object.keys(pts).length > 1) { drag = null; return; }
       stage.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, y: e.clientY, cx: self.cx, cy: self.cy };
+      drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, cx: self.cx, cy: self.cy };
+      moved = false;
       vx = 0; vy = 0; lastT = performance.now();
       stage.classList.add('dragging');
     });
@@ -2214,12 +2263,14 @@ MapView.prototype._bindPointer = function () {
         if (pinch && pinch.d > 0) {
           var rp = stage.getBoundingClientRect();
           self.setZoom(self.k * (d / pinch.d), (a[0] + b[0]) / 2 - rp.left, (a[1] + b[1]) / 2 - rp.top, true);
+          self.freeze(240);
         }
         pinch = { d: d };
         return;
       }
 
       if (drag) {
+        if (!moved && (Math.abs(e.clientX - drag.sx) > 8 || Math.abs(e.clientY - drag.sy) > 8)) moved = true;
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         self.cx = drag.cx - dx / self.k;
         self.cy = drag.cy - dy / (self.k * self.VY);
@@ -2230,6 +2281,7 @@ MapView.prototype._bindPointer = function () {
         drag.x = e.clientX; drag.y = e.clientY;
         drag.cx = self.cx; drag.cy = self.cy;
         self.scheduleRender();
+        self.freeze(240, true);
         return;
       }
 
@@ -2245,7 +2297,11 @@ MapView.prototype._bindPointer = function () {
       if (cn) cn.textContent = placeAt(u, v);
     });
 
-    stage.addEventListener('pointerup', function (e) { delete pts[e.pointerId]; pinch = null; endDrag(); });
+    stage.addEventListener('pointerup', function (e) {
+      delete pts[e.pointerId]; pinch = null;
+      if (moved) self._suppress = Date.now() + 400;   // 拖动结束时拦住紧随其后的 click
+      endDrag();
+    });
     stage.addEventListener('pointercancel', function (e) { delete pts[e.pointerId]; pinch = null; endDrag(); });
     stage.addEventListener('pointerleave', function (e) { if (drag && e.buttons === 0) endDrag(); });
 
@@ -2334,8 +2390,8 @@ MapView.prototype._bindPointer = function () {
       self.k = lerp(from.k, to.k, e);
       self.clampView();
       self.render();
-      if (p < 1) self._flyRaf = requestAnimationFrame(step);
-      else { self.animating = false; self._flyRaf = 0; }
+      if (p < 1) { self.freeze(240); self._flyRaf = requestAnimationFrame(step); }
+      else { self.animating = false; self._flyRaf = 0; self.freeze(0); }
     };
     this._flyRaf = requestAnimationFrame(step);
   };
