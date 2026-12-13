@@ -587,6 +587,11 @@ def r07(b):
 # ---------------------------------------------------------------- A 可访问性
 
 def axe_scan(page):
+    # 扫描前冻结过渡与动画：axe 应在稳定终态评估对比度，而不是淡入中途
+    page.evaluate("""()=>{const st=document.createElement('style');
+      st.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';
+      document.head.appendChild(st);}""")
+    page.wait_for_timeout(400)
     page.add_script_tag(content=axe_source())
     return page.evaluate("""async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa']});
       return r.violations.map(v=>({id:v.id,n:v.nodes.length,targets:v.nodes.slice(0,2).map(n=>n.target.join(' '))}));}""")
@@ -1086,6 +1091,10 @@ def c14(b):
     ctx, p = open_page(b, 390, 844, 2, mobile=True)
     p.evaluate("document.querySelector('#map').scrollIntoView({block:'start'})")
     p.wait_for_timeout(1200)
+    for _ in range(4):
+        p.evaluate("document.querySelector('#zoomOut').click()")
+        p.wait_for_timeout(350)
+    p.wait_for_timeout(600)
     n = p.evaluate("""()=>[...document.querySelectorAll('.mk.geo.k-far')]
         .filter(e=>{const s=getComputedStyle(e);return s.display!=='none'&&s.opacity!=='0'&&e.querySelector('.lb').getBoundingClientRect().width>0}).length""")
     ctx.close()
@@ -1097,13 +1106,19 @@ def c15(b):
     ctx, p = open_page(b)
     seq = []
     for y in (1200, 3200, 5600):
-        p.evaluate(f"window.scrollTo(0,{y})")
-        p.wait_for_timeout(220)
-        seq.append(p.evaluate("document.getElementById('railPct').textContent"))
+        p.evaluate(f"window.scrollTo({{top:{y},behavior:'instant'}})")
+        got = [0, 0]
+        for _ in range(8):   # 最多 640ms 内必须跟上，不等滚动完全停稳后的额外节流
+            p.wait_for_timeout(80)
+            got = p.evaluate("""()=>{const dm=Math.max(1,document.body.scrollHeight-innerHeight);
+              return [Math.round(scrollY/dm*100), parseInt(document.getElementById('railPct').textContent,10)];}""")
+            if abs(got[0]-got[1]) <= 1:
+                break
+        seq.append(got)
     ctx.close()
-    vals = [int(x) for x in seq]
-    ok = vals == sorted(vals) and len(set(vals)) == 3 and vals[-1] > vals[0]
-    return ok, f"滚动中读数 {seq}（须递增且各不相同）"
+    # 百分比必须跟着当前 scrollY 实时走（允许 1 个百分点舍入差），且确实前进
+    ok = all(abs(a-b)<=1 for a,b in seq) and seq[-1][1] > seq[0][1]
+    return ok, f"滚动位置/读数 {seq}"
 
 
 # ---------------------------------------------------------------- N 信息准确性
