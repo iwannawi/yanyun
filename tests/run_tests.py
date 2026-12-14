@@ -2243,6 +2243,45 @@ def m11(b):
         bad.append("面状注记零偏移占比过低 %d/%d" % (zero, n))
     return (not bad), "面状注记 %d 个，零偏移 %d；问题 %s" % (n, zero, bad[:4] or "无")
 
+@case("M-12", "地图全屏：铺满视口、控件可用、退出复原", "P1")
+def m12(b):
+    ctx, p = _map_open(b, 1440, 900)
+
+    def state():
+        return p.evaluate("""()=>{const st=document.getElementById('stage').getBoundingClientRect();
+          const mk=[...document.querySelectorAll('#markers .mk')].find(m=>{const l=m.querySelector('.lb');
+            return l && !m.classList.contains('hide') && l.textContent.trim()==='幽州';});
+          const r=mk.getBoundingClientRect();
+          return {x:Math.round(st.left),y:Math.round(st.top),w:Math.round(st.width),h:Math.round(st.height),
+            vw:innerWidth,vh:innerHeight,you:[Math.round(r.x),Math.round(r.y)],sy:Math.round(pageYOffset),
+            pressed:document.getElementById('mapFull').getAttribute('aria-pressed')};}""")
+
+    a = state()
+    p.click("#mapFull"); p.wait_for_timeout(900)
+    f = state()
+    lod0 = p.evaluate("document.getElementById('stage').dataset.lod")
+    p.click("#zoomIn"); p.wait_for_timeout(600)
+    lod1 = p.evaluate("document.getElementById('stage').dataset.lod")
+    p.click('.seg button[data-layer="passes"]'); p.wait_for_timeout(600)
+    passes = p.evaluate("document.querySelectorAll('#markers .mk.pass:not(.hide)').length")
+    p.click('.seg button[data-layer="passes"]'); p.wait_for_timeout(400)
+    p.keyboard.press('Escape'); p.wait_for_timeout(900)
+    c = state()
+    ctx.close()
+    bad = []
+    if not (f["x"] == 0 and f["y"] == 0 and abs(f["w"] - f["vw"]) <= 1 and abs(f["h"] - f["vh"]) <= 1):
+        bad.append("全屏尺寸 %s" % f)
+    if f["pressed"] != "true":
+        bad.append("按钮状态未切换")
+    if lod1 == lod0:
+        bad.append("全屏内缩放无效 %s→%s" % (lod0, lod1))
+    if passes < 5:
+        bad.append("关层开关无效 %d" % passes)
+    if not (abs(a["w"] - c["w"]) <= 1 and abs(a["h"] - c["h"]) <= 1 and a["sy"] == c["sy"] and c["pressed"] == "false"):
+        bad.append("退出未复原 %s→%s" % (a, c))
+    return (not bad), ("全屏 %d×%d，缩放 %s→%s，关层 %d 处，退出复原" % (f["w"], f["h"], lod0, lod1, passes)) if not bad else "；".join(bad)
+
+
 
 GROUPS = ["C", "N", "D", "F", "J", "R", "A", "P", "SEC", "L", "X", "S", "E", "B", "M"]
 
