@@ -2189,6 +2189,61 @@ def m09(b):
     return (not miss), "远景可见 %d 条；缺失 %s" % (len(names), miss or "无")
 
 
+@case("M-10", "拖动地图后关 / 路 / 缩放 / 州索引仍可点击", "P0")
+def m10(b):
+    ctx, p = _map_open(b, 1440, 900)
+    st = p.evaluate("(()=>{const r=document.getElementById('stage').getBoundingClientRect();"
+                    "return{x:r.left+r.width/2,y:r.top+r.height/2}})()")
+    bad = []
+    for i in range(3):                       # 先拖三次，制造「拖动后拦 click」窗口
+        p.mouse.move(st["x"], st["y"]); p.mouse.down()
+        p.mouse.move(st["x"] + 60, st["y"] + 40, steps=6); p.mouse.up()
+        p.wait_for_timeout(120)
+    before = p.evaluate("document.querySelector('.seg button[data-layer=passes]').classList.contains('on')")
+    p.click(".seg button[data-layer=passes]"); p.wait_for_timeout(500)
+    if p.evaluate("document.querySelector('.seg button[data-layer=passes]').classList.contains('on')") == before:
+        bad.append("关")
+    s0 = p.evaluate("document.getElementById('scaleTxt').textContent")
+    p.click("#zoomIn"); p.wait_for_timeout(700)
+    if p.evaluate("document.getElementById('scaleTxt').textContent") == s0:
+        bad.append("缩放")
+    p.click("#stateStrip button >> nth=4"); p.wait_for_timeout(800)
+    if not p.evaluate("!!document.querySelector('#stateStrip button.on')"):
+        bad.append("州索引")
+    p.click(".seg button[data-layer=routes]"); p.wait_for_timeout(900)
+    if not p.evaluate("document.querySelector('.seg button[data-layer=routes]').classList.contains('on')"):
+        bad.append("路")
+    ctx.close()
+    return (not bad), "失效控件：%s" % (bad or "无")
+
+
+AREA_LABELS = {"渤海", "日本海", "黄海", "东海", "蒙古高原", "朝鲜半岛", "秦岭", "泰山", "祁连山",
+               "大兴安岭", "长白山", "东北平原", "华北平原", "阴山", "黄土高原", "鄂尔多斯高原",
+               "河套平原", "辽东", "燕云十六州"}
+
+
+@case("M-11", "面状注记落在锚点正中（渤海 / 日本海等无左右偏置）", "P1")
+def m11(b):
+    data = _sweep(b)
+    bad, n, zero = [], 0, 0
+    for vp, seq in data.items():
+        for tag, d in seq:
+            for m in _vis(d):
+                if m["n"] not in AREA_LABELS:
+                    continue
+                n += 1
+                dx = abs(m["x"] + m["w"] / 2 - m["ax"]); dy = abs(m["y"] + m["h"] / 2 - m["ay"])
+                if dx <= 1.5 and dy <= 1.5:
+                    zero += 1
+                if dx > 24 or dy > 24:
+                    bad.append("%s %s %s 偏移 %d/%d" % (vp, tag, m["n"], round(dx), round(dy)))
+                if m["n"] in ("渤海", "日本海") and dx > 1.5:
+                    bad.append("%s %s %s 水平偏移 %d" % (vp, tag, m["n"], round(dx)))
+    if n and zero / n < 0.7:
+        bad.append("面状注记零偏移占比过低 %d/%d" % (zero, n))
+    return (not bad), "面状注记 %d 个，零偏移 %d；问题 %s" % (n, zero, bad[:4] or "无")
+
+
 GROUPS = ["C", "N", "D", "F", "J", "R", "A", "P", "SEC", "L", "X", "S", "E", "B", "M"]
 
 
