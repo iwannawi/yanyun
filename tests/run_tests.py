@@ -2251,7 +2251,7 @@ def m12(b):
         return p.evaluate("""()=>{const st=document.getElementById('stage').getBoundingClientRect();
           const mk=[...document.querySelectorAll('#markers .mk')].find(m=>{const l=m.querySelector('.lb');
             return l && !m.classList.contains('hide') && l.textContent.trim()==='幽州';});
-          const r=mk.getBoundingClientRect();
+          const r=(mk||document.getElementById('stage')).getBoundingClientRect();
           return {x:Math.round(st.left),y:Math.round(st.top),w:Math.round(st.width),h:Math.round(st.height),
             vw:innerWidth,vh:innerHeight,you:[Math.round(r.x),Math.round(r.y)],sy:Math.round(pageYOffset),
             pressed:document.getElementById('mapFull').getAttribute('aria-pressed')};}""")
@@ -2280,6 +2280,31 @@ def m12(b):
     if not (abs(a["w"] - c["w"]) <= 1 and abs(a["h"] - c["h"]) <= 1 and a["sy"] == c["sy"] and c["pressed"] == "false"):
         bad.append("退出未复原 %s→%s" % (a, c))
     return (not bad), ("全屏 %d×%d，缩放 %s→%s，关层 %d 处，退出复原" % (f["w"], f["h"], lod0, lod1, passes)) if not bad else "；".join(bad)
+
+@case("M-13", "全屏中 Esc 先关弹层、再退全屏", "P1")
+def m13(b):
+    ctx, p = _map_open(b, 1440, 900)
+    p.click("#mapFull"); p.wait_for_timeout(900)
+    p.click('.seg button[data-layer="passes"]'); p.wait_for_timeout(600)
+    p.evaluate("""()=>{const mk=[...document.querySelectorAll('#markers .mk.pass')].find(m=>!m.classList.contains('hide'));
+      if (mk) mk.click();}""")
+    p.wait_for_timeout(800)
+    drawer1 = p.evaluate("document.body.classList.contains('drawer-open')")
+    p.keyboard.press("Escape"); p.wait_for_timeout(600)
+    d2 = p.evaluate("document.body.classList.contains('drawer-open')")
+    f2 = p.evaluate("document.getElementById('stage').classList.contains('is-full')")
+    p.keyboard.press("Escape"); p.wait_for_timeout(900)
+    f3 = p.evaluate("document.getElementById('stage').classList.contains('is-full')")
+    box = p.evaluate("()=>{const r=document.getElementById('stage').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)];}")
+    ctx.close()
+    bad = []
+    if not drawer1: bad.append("抽屉未打开")
+    if d2: bad.append("第一次 Esc 未关闭抽屉")
+    if not f2: bad.append("第一次 Esc 误退全屏")
+    if f3: bad.append("第二次 Esc 未退出全屏")
+    if abs(box[0] - 1440) > 1 or abs(box[1] - 720) > 1: bad.append("退出后尺寸 %s" % box)
+    return (not bad), "抽屉→Esc 只关弹层→再 Esc 退出全屏（%d×%d）" % (box[0], box[1]) if not bad else "；".join(bad)
+
 
 
 

@@ -1097,7 +1097,7 @@ body.light-zone .rail-pct{color:#6b6455}
       </div>
 
       <div class="zoom-ui">
-        <button id="mapFull" class="mapfs" aria-label="全屏查看地图" aria-pressed="false" type="button">
+        <button id="mapFull" class="mapfs" aria-label="全屏查看地图" aria-pressed="false" aria-controls="stage" type="button">
           <svg class="ic-expand" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
           <svg class="ic-collapse" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M8 3v5H3M12 3v5h5M12 17v-5h5M8 17v-5H3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
         </button>
@@ -1943,6 +1943,18 @@ window.DATA={
   };
 
   /* 全屏查看：地图铺满浏览器视口；退出后回到进入前的视野与原滚动位置 */
+  /* 按当前画布重新取景：整幅疆域入画、居中，四周留白 */
+  MapView.prototype.fitView = function () {
+    var F = this._fit;
+    if (!F) return;
+    this.k = this.kFit;
+    this.cx = (F.x0 + F.x1) / 2;
+    this.cy = (F.y0 + F.y1) / 2;
+    this.clampView();
+    this.render(true);
+    this.loadBase();
+  };
+
   MapView.prototype.toggleFull = function (on) {
     var self = this, stage = this.stage, btn = $('#mapFull');
     var full = stage.classList.contains('is-full');
@@ -1954,18 +1966,20 @@ window.DATA={
       if (this.stage.parentNode) this.stage.parentNode.classList.add('is-fs-host');
       document.body.classList.add('mapfull');
       if (btn) { btn.setAttribute('aria-pressed', 'true'); btn.setAttribute('aria-label', '退出全屏地图'); }
-      requestAnimationFrame(function () {
+      if (this._fsRaf) cancelAnimationFrame(this._fsRaf);   // 连点：只认最后一帧
+      this._fsRaf = requestAnimationFrame(function () {
+        self._fsRaf = 0;
         self.resize();
-        var F = self._fit;                       // 新画布按疆域重新取景，四边留白
-        if (F) { self.k = self.kFit; self.cx = (F.x0 + F.x1) / 2; self.cy = (F.y0 + F.y1) / 2; }
-        self.clampView(); self.render(true); self.loadBase();
+        self.fitView();                        // 新画布按疆域重新取景，四边留白
       });
     } else {
       stage.classList.remove('is-full');
       if (this.stage.parentNode) this.stage.parentNode.classList.remove('is-fs-host');
       document.body.classList.remove('mapfull');
       if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', '全屏查看地图'); }
-      requestAnimationFrame(function () {
+      if (this._fsRaf) cancelAnimationFrame(this._fsRaf);
+      this._fsRaf = requestAnimationFrame(function () {
+        self._fsRaf = 0;
         self.resize();
         var pv = self._preFull;
         if (pv) {
@@ -2089,7 +2103,7 @@ window.DATA={
     add(this.stage.querySelector('.zoom-ui'));
     add(this.stage.querySelector('.stage-scale'));
     add(this.stage.querySelector('.state-strip'));
-    if (!document.body.classList.contains('drawer-open')) add(document.querySelector('.rail'));
+    if (!document.body.classList.contains('drawer-open') && !document.body.classList.contains('mapfull')) add(document.querySelector('.rail'));
     return z;
   };
 
@@ -2302,7 +2316,7 @@ window.DATA={
   /* 关隘与地理注记：找第一个不压界面、不压已落位标签的干净位置；找不到就隐藏，绝不硬叠 */
   MapView.prototype._placeLabel = function (m, placed, dots, zones, gesture) {
     var W = this.W, H = this.H, el = m.el, lbl = m._lbl, x = m._x, y = m._y;
-    if (gesture && m._off && m._w) {
+    if (gesture && m._off && m._w && m._h) {
       this._paint(m, m._off.x, m._off.y);
       el.classList.remove('nolb');
       placed.push([x + m._off.x - m._w / 2, y + m._off.y - m._h / 2, m._w, m._h]);
@@ -3346,9 +3360,9 @@ document.addEventListener('click', function (e) {
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (lightbox.classList.contains('open') || drawerOpen) return;   // 灯箱、抽屉先处理
+    if (lightbox.classList.contains('open') || drawerOpen) return;   // 弹层优先：本次 Esc 只关弹层
     if (MAP && MAP.stage.classList.contains('is-full')) { e.preventDefault(); MAP.toggleFull(false); }
-  });
+  }, true);
 
   function stepEntity(dir) {
     if (!currentEnt) return;
@@ -3703,7 +3717,11 @@ document.addEventListener('click', function (e) {
       if (rz) return;
       rz = requestAnimationFrame(function () {
         rz = 0; measure(); onScrollAll();
-        if (MAP) { MAP.resize(); MAP.loadBase(); }
+        if (MAP) {
+          MAP.resize();
+          if (MAP.stage.classList.contains('is-full')) MAP.fitView();   // 全屏中改窗口：按新画布重新取景
+          MAP.loadBase();
+        }
       });
     });
     window.addEventListener('scroll', onScrollAll, { passive: true });
