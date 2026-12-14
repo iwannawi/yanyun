@@ -135,7 +135,7 @@ def c01(b):
     return ok, f"地图 {len(names)} 个，州名条 {len(strip)} 个，集合一致={set(names)==set(SIXTEEN)}"
 
 
-@case("C-02", "24 张遗迹卡州属全部落在十六州内且每州≥1", "P0")
+@case("C-02", "22 张遗迹卡州属全部落在十六州内且每州≥1", "P0")
 def c02(b):
     ctx, p = open_page(b)
     labels = p.evaluate("[...document.querySelectorAll('#grid .card h3')].map(h=>h.textContent.trim())")
@@ -145,7 +145,7 @@ def c02(b):
     outside = [x for x in got if x not in SIXTEEN]
     missing = [s for s in SIXTEEN if s not in got]
     noted = "寰州" in kicker and "城址" in kicker
-    ok = len(got) == 24 and not outside and missing == ["寰州"] and noted
+    ok = len(got) == 22 and not outside and missing == ["寰州"] and noted
     return ok, f"卡片 {len(labels)}，标签 {len(got)}，越界={outside}，缺州={missing}，副标说明={noted}"
 
 
@@ -164,7 +164,7 @@ def c03(b):
     ctx.close()
     bad = [r for r in rows if r[1] != r[2]]
     total = sum(r[1] for r in rows if r[0] != "all")
-    return not bad and total == 24, f"{rows}；分项合计={total}"
+    return not bad and total == 22, f"{rows}；分项合计={total}"
 
 
 @case("C-04", "首屏 16 州 / 14 关 / 430 年 与数据一致", "P0")
@@ -393,7 +393,7 @@ def f08(b):
     return not bad, f"异常={bad}"
 
 
-@case("F-09", "24 张灯箱图片与文案齐全", "P0")
+@case("F-09", "22 张灯箱图片与文案齐全", "P0")
 def f09(b):
     ctx, p = open_page(b)
     p.evaluate("document.querySelector('#relics').scrollIntoView()")
@@ -960,8 +960,8 @@ NOW_EXPECT = {
 
 CARD_ZHOU = {
     "云冈石窟": "云州", "悬空寺": "应州", "佛宫寺释迦塔": "应州", "雁门关": "朔州",
-    "居庸关云台": "幽州", "司马台长城": "檀州", "金山岭长城": "檀州", "独乐寺": "蓟州",
-    "老龙头": "蓟州", "鸡鸣驿": "妫州", "清远楼": "武州", "大境门": "武州",
+    "居庸关云台": "幽州", "司马台长城": "檀州", "独乐寺": "蓟州",
+    "鸡鸣驿": "妫州", "清远楼": "武州", "大境门": "武州",
     "妙应寺白塔": "幽州", "天宁寺塔": "幽州", "卢沟桥": "幽州", "涿州双塔": "涿州",
     "蔚州玉皇阁": "蔚州", "献县单桥": "瀛州", "宋辽边关地道": "莫州", "元圣宫": "顺州",
     "镇水塔": "新州", "古崖居": "儒州", "崇福寺": "朔州", "峙峪石器地点": "朔州",
@@ -1170,7 +1170,7 @@ def n03(b):
     return not bad, f"不符 {bad}；样例 {st[0]['name']}→{st[0]['now']}"
 
 
-@case("N-04", "24 处遗迹州属与独立表一致", "P0")
+@case("N-04", "22 处遗迹州属与独立表一致", "P0")
 def n04(b):
     ctx, p = open_page(b)
     cards = p.evaluate("""[...document.querySelectorAll('.card')].map(c=>{
@@ -1179,7 +1179,7 @@ def n04(b):
         return [h.split('（')[0].replace(/\\s/g,''), m?m[1]:null];})""")
     ctx.close()
     bad = [f"{t}:{z}" for t, z in cards if CARD_ZHOU.get(t) != z]
-    return len(cards) == 24 and not bad, f"卡 {len(cards)}，与独立表不符 {bad}"
+    return len(cards) == 22 and not bad, f"卡 {len(cards)}，与独立表不符 {bad}"
 
 
 @case("N-05", "四处引文逐字比对底本", "P0")
@@ -1214,7 +1214,7 @@ def n07(b):
     exp = {"cards": len(d["photos"]), "st": len(d["states"]), "gl": len(d["glory"]),
            "gi": len(d["guide"]), "ck": len(d["checkins"]), "rt": len(d["routes"])}
     diffs = {k: (dom[k], exp[k]) for k in exp if dom[k] != exp[k]}
-    ok = not diffs and exp["cards"] == 24 and exp["st"] == 16 and exp["rt"] == 4
+    ok = not diffs and exp["cards"] == 22 and exp["st"] == 16 and exp["rt"] == 4
     return ok, f"DOM/数据 {diffs or '一致'}；{exp['st']} 州/{exp['cards']} 遗迹/{exp['rt']} 路线/{exp['gi']} 行前/{exp['ck']} 打卡"
 
 
@@ -1397,7 +1397,7 @@ def j03(b):
     p.wait_for_timeout(400)
     n2 = p.evaluate("[...document.querySelectorAll('.card')].filter(c=>c.offsetParent!==null).length")
     ctx.close()
-    return n < 24 and bool(t1) and t1 != t2 and n2 == 24, f"筛选后 {n} 张，{t1}→{t2}，复位 {n2}"
+    return n < 22 and bool(t1) and t1 != t2 and n2 == 22, f"筛选后 {n} 张，{t1}→{t2}，复位 {n2}"
 
 
 @case("J-04", "移动端单手路径可用", "P1")
@@ -1857,7 +1857,7 @@ def x01(b):
     cards = p.evaluate("document.querySelectorAll('.card').length")
     ov = p.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     ctx.close()
-    return h > 300 and cards == 24 and ov <= 0, f"图全挂：卡片区高={h}，卡片={cards}，溢出={ov}"
+    return h > 300 and cards == 22 and ov <= 0, f"图全挂：卡片区高={h}，卡片={cards}，溢出={ov}"
 
 
 @case("X-02", "底图缺失时地图仍可交互", "P2")
@@ -1903,7 +1903,7 @@ def x04(b):
     vis = p.evaluate("document.querySelector('h1').getBoundingClientRect().height > 10")
     cards = p.evaluate("document.querySelectorAll('.card').length")
     ctx.close()
-    return vis and cards == 24, f"h1 可见={vis}，卡片={cards}"
+    return vis and cards == 22, f"h1 可见={vis}，卡片={cards}"
 
 
 @case("X-05", "无网络字体时回退正常", "P2")
