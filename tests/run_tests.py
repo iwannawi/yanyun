@@ -747,17 +747,29 @@ def p06(b):
     return d["imgReq"] < d["imgs"], f"图片请求 {d['imgReq']} / 总图片 {d['imgs']}"
 
 
-@case("P-07", "底图按 DPR 分档", "P2")
+@case("P-07", "底图按实际显示像素分档（远景小图 / 默认档大图）", "P2")
 def p07(b):
+    def tier(p):
+        return p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));"
+                          "var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];"
+                          "return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
     out = {}
-    for dpr in (1, 2):
-        ctx, p = open_page(b, 1440, 900, dpr=dpr)
-        p.evaluate("document.querySelector('#map').scrollIntoView()")
-        p.wait_for_timeout(3800)
-        out[dpr] = p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
-        ctx.close()
-    ok = "2300" in out[1] and "5200" in out[2]
-    return ok, f"dpr1→{out[1]}, dpr2→{out[2]}"
+    ctx, p = open_page(b, 1440, 900, dpr=1)
+    p.evaluate("document.querySelector('#map').scrollIntoView()")
+    p.wait_for_timeout(3800)
+    out["默认"] = tier(p)
+    for _ in range(5):
+        p.click("#zoomOut"); p.wait_for_timeout(320)
+    p.wait_for_timeout(1600)
+    out["远景"] = tier(p)
+    ctx.close()
+    ctx, p = open_page(b, 1440, 900, dpr=2)
+    p.evaluate("document.querySelector('#map').scrollIntoView()")
+    p.wait_for_timeout(4200)
+    out["dpr2"] = tier(p)
+    ctx.close()
+    ok = "5200" in out["默认"] and "1400" in out["远景"] and "5200" in out["dpr2"]
+    return ok, "；".join("%s→%s" % (k, v) for k, v in out.items())
 
 
 @case("P-08", "空闲 3s CPU 占比 <10%", "P2")
@@ -877,19 +889,22 @@ def e02(b):
     return not errs and ov <= 1, f"报错={errs[:2]}，溢出={ov}"
 
 
-@case("E-03", "DPR 变化后底图重选档位", "P2")
+@case("E-03", "缩放变化后底图重选档位", "P2")
 def e03(b):
+    def tier(p):
+        return p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));"
+                          "var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];"
+                          "return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
     ctx, p = open_page(b, 1440, 900, dpr=1)
     p.evaluate("document.querySelector('#map').scrollIntoView()")
     p.wait_for_timeout(3800)
-    a = p.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
+    a = tier(p)
+    for _ in range(5):
+        p.click("#zoomOut"); p.wait_for_timeout(320)
+    p.wait_for_timeout(1600)
+    c = tier(p)
     ctx.close()
-    ctx2, p2 = open_page(b, 1440, 900, dpr=2)
-    p2.evaluate("document.querySelector('#map').scrollIntoView()")
-    p2.wait_for_timeout(4200)
-    c = p2.evaluate("(function(){var a=[].slice.call(document.querySelectorAll('.map-base'));var v=a.filter(function(i){return i.style.opacity!=='0';})[0]||a[0];return ((v&&v.getAttribute('src'))||'').split('/').pop();})()")
-    ctx2.close()
-    return a != c, f"dpr1={a} / dpr2={c}"
+    return a != c, f"默认档={a} / 远景={c}"
 
 
 @case("E-04", "滚到页底无控制台错误", "P1")
@@ -1913,7 +1928,268 @@ def x06(b):
 
 # ---------------------------------------------------------------- 主流程
 
-GROUPS = ["C", "N", "D", "F", "J", "R", "A", "P", "SEC", "L", "X", "S", "E", "B"]
+# ---------------------------------------------------------------- M 地图标注体系（第二十三轮）
+
+MAP_COL = """()=>{const st=document.getElementById('stage'),sr=st.getBoundingClientRect();
+const zones=[];['.stage-ui','.zoom-ui','.stage-scale','.state-strip'].forEach(s=>{const e=st.querySelector(s);
+ if(e){const r=e.getBoundingClientRect();zones.push([r.left-sr.left,r.top-sr.top,r.width,r.height]);}});
+const rail=document.querySelector('.rail');
+if(rail&&!document.body.classList.contains('drawer-open')){const r=rail.getBoundingClientRect();
+ zones.push([r.left-sr.left,r.top-sr.top,r.width,r.height]);}
+const marks=[];document.querySelectorAll('#markers .mk').forEach(el=>{const lb=el.querySelector('.lb');
+ const r=lb.getBoundingClientRect(),m=(el.style.transform||'').match(/translate3d\\(([-0-9.]+)px,\\s*([-0-9.]+)px/);
+ if(!m)return;const cs=getComputedStyle(lb);
+ marks.push({n:lb.textContent.trim(),cls:el.className,hide:el.classList.contains('hide'),
+  nolb:el.classList.contains('nolb'),ld:el.classList.contains('ld-on'),
+  ax:+m[1],ay:+m[2],x:r.left-sr.left,y:r.top-sr.top,w:r.width,h:r.height,
+  fs:parseFloat(cs.fontSize),color:cs.color});});
+const svg=st.querySelector('svg'),vb=(svg.getAttribute('viewBox')||'0 0 1800 1270').split(' ').map(Number);
+const tw=st.querySelector('.g-tower'),te=st.querySelector('.g-wall.teeth');
+return {W:sr.width,H:sr.height,lod:st.dataset.lod,far:st.classList.contains('farview'),zones,marks,vb,
+ towerLen:tw?(tw.getAttribute('d')||'').length:0,teethLen:te?(te.getAttribute('d')||'').length:0};}"""
+
+MAP_SWEEP_VP = [(1440, 900), (1024, 768), (390, 844)]
+
+
+def _hit(a, b):
+    return a[0] < b[0] + b[2] and a[0] + a[2] > b[0] and a[1] < b[1] + b[3] and a[1] + a[3] > b[1]
+
+
+def _area(a, b):
+    if not _hit(a, b):
+        return 0
+    return (min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])) * (min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+
+
+def _in_rings(x, y, rings):
+    c = False
+    for r in rings:
+        n = len(r)
+        for i in range(n):
+            x1, y1 = r[i][0], r[i][1]
+            x2, y2 = r[(i + 1) % n][0], r[(i + 1) % n][1]
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+    return c
+
+
+def _map_open(b, w, h):
+    ctx, p = open_page(b, w, h)
+    p.evaluate("document.getElementById('map').scrollIntoView({block:'start'})")
+    p.wait_for_timeout(1200)
+    p.click("#zoomReset")
+    p.wait_for_timeout(1200)
+    return ctx, p
+
+
+def _vis(d):
+    return [m for m in d["marks"] if not m["hide"] and not m["nolb"]]
+
+
+def _vb_of(d, sx, sy):
+    vb = d["vb"]
+    return vb[0] + sx / d["W"] * vb[2], vb[1] + sy / d["H"] * vb[3]
+
+
+_SWEEP = None
+
+
+def _sweep(b):
+    """3 视口 × 6 档采集一次，供 M-03 / M-04 / M-05 共用。"""
+    global _SWEEP
+    if _SWEEP is not None:
+        return _SWEEP
+    data = {}
+    for w, h in MAP_SWEEP_VP:
+        ctx, p = _map_open(b, w, h)
+        seq = [("reset", p.evaluate(MAP_COL))]
+        for i in range(1, 3):
+            p.click("#zoomOut"); p.wait_for_timeout(420); seq.append(("out%d" % i, p.evaluate(MAP_COL)))
+        p.click("#zoomReset"); p.wait_for_timeout(1200)
+        for i in range(1, 6):
+            p.click("#zoomOut"); p.wait_for_timeout(420)
+        seq.append(("out5", p.evaluate(MAP_COL)))
+        p.click("#zoomReset"); p.wait_for_timeout(1200)
+        for i in range(1, 3):
+            p.click("#zoomIn"); p.wait_for_timeout(420); seq.append(("in%d" % i, p.evaluate(MAP_COL)))
+        p.click("#zoomReset"); p.wait_for_timeout(1200)
+        p.click('.seg button[data-layer="passes"]'); p.wait_for_timeout(600); seq.append(("passes", p.evaluate(MAP_COL)))
+        p.click('.seg button[data-layer="routes"]'); p.wait_for_timeout(1600); seq.append(("routes", p.evaluate(MAP_COL)))
+        data["%dx%d" % (w, h)] = seq
+        ctx.close()
+    _SWEEP = data
+    return data
+
+
+@case("M-01", "默认档 16 个州名全部可读（桌面 / 手机）", "P0")
+def m01(b):
+    out = []
+    for w, h in ((1440, 900), (390, 844)):
+        ctx, p = _map_open(b, w, h)
+        d = p.evaluate(MAP_COL)
+        named = [m["n"] for m in d["marks"] if "state" in m["cls"] and not m["hide"] and not m["nolb"]]
+        miss = [x for x in SIXTEEN if x not in named]
+        out.append((w, len(named), miss))
+        ctx.close()
+    ok = all(o[1] == 16 for o in out)
+    return ok, "；".join("%dpx 可见 %d/16%s" % (o[0], o[1], (" 缺 " + "/".join(o[2])) if o[2] else "") for o in out)
+
+
+@case("M-02", "州名签牌落在本州多边形内（几何校验）", "P0")
+def m02(b):
+    ctx, p = _map_open(b, 1440, 900)
+    d = p.evaluate(MAP_COL)
+    D = data_of(p)
+    names = [s["name"] for s in D["states"]]
+    polys = D["bpoly"]
+    bad, inside, leader = [], 0, 0
+    for m in d["marks"]:
+        if "state" not in m["cls"] or m["hide"] or m["nolb"]:
+            continue
+        if m["ld"]:
+            leader += 1
+            continue
+        i = names.index(m["n"]) if m["n"] in names else -1
+        if i < 0:
+            bad.append(m["n"] + "(无数据)")
+            continue
+        ok = True
+        for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1), (0, 0)):
+            x, y = _vb_of(d, m["x"] + m["w"] / 2 + dx * (m["w"] / 2 - 1), m["y"] + m["h"] / 2 + dy * (m["h"] / 2 - 1))
+            if not _in_rings(x, y, polys[i]):
+                ok = False
+                break
+        if ok:
+            inside += 1
+        else:
+            bad.append(m["n"])
+    ctx.close()
+    return (not bad), "州内 %d / 引线 %d / 越界 %s" % (inside, leader, bad or "无")
+
+
+@case("M-03", "3 视口 × 6 档：标签零重叠、零出画、零压界面", "P0")
+def m03(b):
+    data = _sweep(b)
+    bad = []
+    for vp, seq in data.items():
+        for tag, d in seq:
+            v = _vis(d)
+            for i in range(len(v)):
+                for j in range(i + 1, len(v)):
+                    a = _area([v[i]["x"], v[i]["y"], v[i]["w"], v[i]["h"]], [v[j]["x"], v[j]["y"], v[j]["w"], v[j]["h"]])
+                    if a > 1:
+                        bad.append("%s %s 重叠 %s×%s %dpx²" % (vp, tag, v[i]["n"], v[j]["n"], round(a)))
+            for m in v:
+                if m["x"] < -0.5 or m["y"] < -0.5 or m["x"] + m["w"] > d["W"] + 0.5 or m["y"] + m["h"] > d["H"] + 0.5:
+                    bad.append("%s %s 出画 %s" % (vp, tag, m["n"]))
+                if any(_hit([m["x"], m["y"], m["w"], m["h"]], z) for z in d["zones"]):
+                    bad.append("%s %s 压界面 %s" % (vp, tag, m["n"]))
+    return (not bad), ("全部 %d 档干净" % sum(len(s) for s in data.values())) if not bad else "；".join(bad[:6])
+
+
+@case("M-04", "字号层级不倒挂且不小于 10px", "P1")
+def m04(b):
+    data = _sweep(b)
+    bad = []
+    for vp, seq in data.items():
+        for tag, d in seq:
+            v = _vis(d)
+            st = [m for m in v if "state" in m["cls"]]
+            geo = [m for m in v if "geo" in m["cls"]]
+            if st and geo and max(m["fs"] for m in geo) > min(m["fs"] for m in st) + 0.01:
+                bad.append("%s %s 倒挂 州名%.1f < 地理%.1f" % (vp, tag, min(m["fs"] for m in st), max(m["fs"] for m in geo)))
+            tiny = [m["n"] for m in v if m["fs"] < 10]
+            if tiny:
+                bad.append("%s %s 小于10px %s" % (vp, tag, tiny[:4]))
+    return (not bad), "无倒挂、无小于 10px" if not bad else "；".join(bad[:6])
+
+
+@case("M-05", "地理注记偏移不超过上限（≤24px 且 ≤自身半宽）", "P1")
+def m05(b):
+    data = _sweep(b)
+    bad = []
+    for vp, seq in data.items():
+        for tag, d in seq:
+            for m in _vis(d):
+                if "state" in m["cls"]:
+                    continue
+                dx = abs(m["x"] + m["w"] / 2 - m["ax"])
+                dy = abs(m["y"] + m["h"] / 2 - m["ay"])
+                lim = max(24, m["w"] * 0.5)
+                if dx > lim or dy > lim:
+                    bad.append("%s %s %s 偏移 %d/%d" % (vp, tag, m["n"], round(dx), round(dy)))
+    return (not bad), "全部在上限内" if not bad else "；".join(bad[:6])
+
+
+@case("M-06", "档位随比例正确切换，复位回到默认档", "P1")
+def m06(b):
+    ctx, p = _map_open(b, 1440, 900)
+    seq = [("reset", p.evaluate("document.getElementById('stage').dataset.lod"))]
+    p.click("#zoomIn"); p.wait_for_timeout(450); seq.append(("in1", p.evaluate("document.getElementById('stage').dataset.lod")))
+    p.click("#zoomIn"); p.wait_for_timeout(450); seq.append(("in2", p.evaluate("document.getElementById('stage').dataset.lod")))
+    p.click("#zoomReset"); p.wait_for_timeout(1200); seq.append(("reset2", p.evaluate("document.getElementById('stage').dataset.lod")))
+    for i in range(5):
+        p.click("#zoomOut"); p.wait_for_timeout(380)
+    seq.append(("out5", p.evaluate("document.getElementById('stage').dataset.lod")))
+    p.click("#zoomReset"); p.wait_for_timeout(1200); seq.append(("reset3", p.evaluate("document.getElementById('stage').dataset.lod")))
+    ctx.close()
+    want = {"reset": "2", "in1": "3", "in2": "4", "reset2": "2", "out5": "0", "reset3": "2"}
+    bad = [f"{k}={v}(期望{want[k]})" for k, v in seq if want.get(k) != v]
+    return (not bad), "；".join("%s=%s" % (k, v) for k, v in seq) if not bad else "；".join(bad)
+
+
+@case("M-07", "不换档手势停手后标签不跳位", "P1")
+def m07(b):
+    ctx, p = _map_open(b, 1440, 900)
+    p.click("#zoomOut"); p.wait_for_timeout(60)
+    d1 = p.evaluate(MAP_COL); p.wait_for_timeout(700); d2 = p.evaluate(MAP_COL)
+    def offs(d):
+        return {m["n"]: (m["x"] + m["w"] / 2 - m["ax"], m["y"] + m["h"] / 2 - m["ay"]) for m in _vis(d)}
+    A, B = offs(d1), offs(d2)
+    jump = [n for n in A if n in B and abs(A[n][0] - B[n][0]) + abs(A[n][1] - B[n][1]) > 12]
+    box = p.evaluate("()=>{const r=document.getElementById('stage').getBoundingClientRect();return [r.left,r.top,r.width,r.height];}")
+    cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+    p.mouse.move(cx, cy); p.mouse.down()
+    for s in range(1, 11):
+        p.mouse.move(cx - 14 * s, cy - 5 * s); p.wait_for_timeout(16)
+    d3 = p.evaluate(MAP_COL); p.mouse.up(); p.wait_for_timeout(700); d4 = p.evaluate(MAP_COL)
+    C, E = offs(d3), offs(d4)
+    jump2 = [n for n in C if n in E and abs(C[n][0] - E[n][0]) + abs(C[n][1] - E[n][1]) > 12]
+    ctx.close()
+    return (not jump and not jump2), "缩放后跳位 %d %s；拖动后跳位 %d %s" % (len(jump), jump[:4], len(jump2), jump2[:4])
+
+
+@case("M-08", "长城城台 / 垛口只在近景出现", "P2")
+def m08(b):
+    ctx, p = _map_open(b, 1440, 900)
+    far = p.evaluate(MAP_COL)
+    for i in range(5):
+        p.click("#zoomOut"); p.wait_for_timeout(380)
+    far2 = p.evaluate(MAP_COL)
+    p.click("#zoomReset"); p.wait_for_timeout(1200)
+    for i in range(4):
+        p.click("#zoomIn"); p.wait_for_timeout(380)
+    near = p.evaluate(MAP_COL)
+    ctx.close()
+    ok = far["towerLen"] == 0 and far["teethLen"] == 0 and far2["towerLen"] == 0 and near["towerLen"] > 0
+    return ok, "默认档 tower=%d teeth=%d；最远档 tower=%d；最近档 tower=%d" % (
+        far["towerLen"], far["teethLen"], far2["towerLen"], near["towerLen"])
+
+
+@case("M-09", "远景必显：明长城 / 山海关 / 嘉峪关 / 燕云十六州", "P1")
+def m09(b):
+    ctx, p = _map_open(b, 1440, 900)
+    for i in range(5):
+        p.click("#zoomOut"); p.wait_for_timeout(380)
+    d = p.evaluate(MAP_COL)
+    ctx.close()
+    names = [m["n"] for m in _vis(d)]
+    need = ["明长城", "山海关", "嘉峪关", "燕云十六州"]
+    miss = [x for x in need if x not in names]
+    return (not miss), "远景可见 %d 条；缺失 %s" % (len(names), miss or "无")
+
+
+GROUPS = ["C", "N", "D", "F", "J", "R", "A", "P", "SEC", "L", "X", "S", "E", "B", "M"]
 
 
 def main():
